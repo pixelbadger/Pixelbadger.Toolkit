@@ -196,7 +196,7 @@ public sealed class LiveMidiPlaybackView : IMidiPlaybackView
         return new Rows(panel, bar, title);
     }
 
-    private static string ScopeRow(OscilloscopeFrame frame, int row)
+    internal static string ScopeRow(OscilloscopeFrame frame, int row)
     {
         var sb = new StringBuilder();
         var text = frame.Rows[row];
@@ -219,7 +219,7 @@ public sealed class LiveMidiPlaybackView : IMidiPlaybackView
         return sb.ToString();
     }
 
-    private static string ProgressBar(double fraction, int width)
+    internal static string ProgressBar(double fraction, int width)
     {
         var cells = fraction * width;
         var full = (int)Math.Floor(cells);

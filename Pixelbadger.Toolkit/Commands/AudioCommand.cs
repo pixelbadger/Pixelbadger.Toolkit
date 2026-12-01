@@ -3,6 +3,7 @@ using Pixelbadger.Toolkit.CommandLine;
 using Pixelbadger.Toolkit.Components;
 using Pixelbadger.Toolkit.Opus;
 using Pixelbadger.Toolkit.Services.Audio;
+using Pixelbadger.Toolkit.Services.Audio.Spectral;
 using Spectre.Console;
 
 namespace Pixelbadger.Toolkit.Commands;
@@ -14,12 +15,14 @@ public static class AudioCommand
 
     public static Command Create()
     {
-        var command = new Command("audio", "Record Ogg Opus audio, insert or overwrite sections of an existing file by packet splicing, and play MIDI files with a SoundFont");
+        var command = new Command("audio", "Record Ogg Opus audio, insert or overwrite sections of an existing file by packet splicing, play MIDI files with a SoundFont, and paint images into sound and see them in its spectrogram");
 
         command.Add(CreateRecordCommand());
         command.Add(CreateInsertCommand());
         command.Add(CreateOverwriteCommand());
         command.Add(CreatePlayMidiCommand());
+        command.Add(CreatePaintSpectrumCommand());
+        command.Add(CreateSpectrogramCommand());
 
         return command;
     }
@@ -242,6 +245,117 @@ public static class AudioCommand
                     parseResult.GetValue(soundFontOption)!,
                     parseResult.GetValue(outputFormatOption),
                     parseResult.GetValue(deviceOption)), cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                return WriteError(ex);
+            }
+        });
+
+        return command;
+    }
+
+    private static Option<double> LowFreqOption() =>
+        new("--low-freq") { Description = "Lowest frequency of the painted band in Hz (bottom row of the image)", DefaultValueFactory = _ => SpectrumRange.Default.LowHz };
+
+    private static Option<double> HighFreqOption() =>
+        new("--high-freq") { Description = "Highest frequency of the painted band in Hz (top row of the image)", DefaultValueFactory = _ => SpectrumRange.Default.HighHz };
+
+    private static Command CreatePaintSpectrumCommand()
+    {
+        var command = new Command("paint-spectrum", "Paint an image into the spectrogram of a new stereo Ogg Opus file: brightness becomes loudness, colour becomes stereo position");
+
+        var imageOption = new Option<string>("--image") { Description = "Image to paint (PNG, JPEG, GIF, BMP, WebP, ...)", Required = true };
+        var outFileOption = new Option<string>("--out-file") { Description = "Path of the .opus file to write (an existing file is overwritten)", Required = true };
+        var durationOption = new Option<string>("--duration") { Description = "Length of the sound, the image's width in time: 1s to 5m, e.g. 10s or 1:30", DefaultValueFactory = _ => "10s" };
+        var lowFreqOption = LowFreqOption();
+        var highFreqOption = HighFreqOption();
+        var bitrateOption = new Option<int>("--bitrate") { Description = "Opus bitrate in bits per second (6000 to 510000); high rates keep the picture sharp", DefaultValueFactory = _ => AudioPaintSpectrumComponent.DefaultBitrate };
+
+        command.Add(imageOption);
+        command.Add(outFileOption);
+        command.Add(durationOption);
+        command.Add(lowFreqOption);
+        command.Add(highFreqOption);
+        command.Add(bitrateOption);
+
+        command.SetAction(async (parseResult, cancellationToken) =>
+        {
+            try
+            {
+                var component = new AudioPaintSpectrumComponent(new OpusCodecFactory(), ToolkitConsole.Out);
+                await component.RunAsync(new AudioPaintSpectrumOptions(
+                    parseResult.GetValue(imageOption)!,
+                    parseResult.GetValue(outFileOption)!,
+                    parseResult.GetValue(durationOption)!,
+                    parseResult.GetValue(lowFreqOption),
+                    parseResult.GetValue(highFreqOption),
+                    parseResult.GetValue(bitrateOption)), cancellationToken);
+                return 0;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return WriteCancelled();
+            }
+            catch (Exception ex)
+            {
+                return WriteError(ex);
+            }
+        });
+
+        return command;
+    }
+
+    private static Command CreateSpectrogramCommand()
+    {
+        var command = new Command("spectrogram", "Play an Ogg Opus file while its spectrogram paints itself in the terminal, or write the spectrogram to a PNG");
+
+        var fileOption = new Option<string>("--file") { Description = "Ogg Opus file to show", Required = true };
+        // Not configurable: a saved default would silently overwrite a file and stop every run from playing.
+        var outImageOption = new Option<string?>("--out-image") { Description = "Write the spectrogram to this PNG instead of playing the file" }.WithImmutableDefault();
+        var widthOption = new Option<int>("--width") { Description = "PNG width in pixels (16 to 8192)", DefaultValueFactory = _ => 1024 };
+        var heightOption = new Option<int?>("--height") { Description = $"PNG height in pixels (16 to 4096; default: the painted image's aspect ratio, or {AudioSpectrogramComponent.DefaultHeight})" };
+        var lowFreqOption = new Option<double?>("--low-freq") { Description = $"Lowest frequency shown in Hz (default: the band the file was painted into, or {SpectrumRange.Default.LowHz})" };
+        var highFreqOption = new Option<double?>("--high-freq") { Description = $"Highest frequency shown in Hz (default: the band the file was painted into, or {SpectrumRange.Default.HighHz})" };
+        var muteOption = new Option<bool>("--mute") { Description = "Reveal in real time without playing sound (no ffmpeg needed)" };
+        var outputFormatOption = new Option<string?>("--output-format") { Description = "ffmpeg output format used for playback (default: pulse on Linux, audiotoolbox on macOS, sdl2 on Windows)" };
+        var deviceOption = new Option<string?>("--device") { Description = "Output device passed to ffmpeg (default: the system default output)" };
+
+        command.Add(fileOption);
+        command.Add(outImageOption);
+        command.Add(widthOption);
+        command.Add(heightOption);
+        command.Add(lowFreqOption);
+        command.Add(highFreqOption);
+        command.Add(muteOption);
+        command.Add(outputFormatOption);
+        command.Add(deviceOption);
+
+        command.SetAction(async (parseResult, cancellationToken) =>
+        {
+            try
+            {
+                var output = ToolkitConsole.Out;
+                var component = new AudioSpectrogramComponent(
+                    new OpusCodecFactory(),
+                    new FfmpegPlaybackSinkFactory(AudioSeams.FfmpegLocator),
+                    new SilentPlaybackSinkFactory(),
+                    () => SpectrogramViewFactory.Create(output),
+                    output);
+                return await component.RunAsync(new AudioSpectrogramOptions(
+                    parseResult.GetValue(fileOption)!,
+                    parseResult.GetValue(outImageOption),
+                    parseResult.GetValue(widthOption),
+                    parseResult.GetValue(heightOption),
+                    parseResult.GetValue(lowFreqOption),
+                    parseResult.GetValue(highFreqOption),
+                    parseResult.GetValue(muteOption),
+                    parseResult.GetValue(outputFormatOption),
+                    parseResult.GetValue(deviceOption)), cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return WriteCancelled();
             }
             catch (Exception ex)
             {
