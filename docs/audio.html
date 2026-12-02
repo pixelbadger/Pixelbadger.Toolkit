@@ -566,8 +566,8 @@
 
     <h3>Reading the picture</h3>
     <ul>
-      <li><strong>Axes:</strong> time runs left to right across the whole file. Frequency runs up the screen on a linear
-        scale, and the left margin labels the top, middle and bottom of the band.</li>
+      <li><strong>Axes:</strong> time runs left to right across the whole file. Frequency runs up the screen, on a linear
+        scale unless <code>--scale log</code> is given, and the left margin labels the top, middle and bottom of the band.</li>
       <li><strong>Brightness:</strong> loudness over a 60 dB range, relative to the loudest moment in the file.
         Centred sound runs a heat ramp from black through violet and amber to white.</li>
       <li><strong>Colour:</strong> sound panned left cools toward indigo and cyan, and sound panned right warms toward
@@ -594,6 +594,7 @@
         <tr><td><code>--low-freq</code></td><td>No</td><td>Painted band, or <code>500</code></td><td>Lowest frequency shown, in Hz.</td></tr>
         <tr><td><code>--high-freq</code></td><td>No</td><td>Painted band, or <code>16000</code></td><td>Highest frequency shown, in Hz.</td></tr>
         <tr><td><code>--mute</code></td><td>No</td><td>off</td><td>Reveal in real time without playing any sound. ffmpeg is not needed.</td></tr>
+        <tr><td><code>--scale</code></td><td>No</td><td><code>linear</code></td><td>Frequency axis. <code>linear</code> gives every row the same number of Hz, which is how <code>paint-spectrum</code> paints. <code>log</code> gives every octave the same height, which suits music and images hidden by other tools. The middle label shows the band's geometric middle.</td></tr>
         <tr><td><code>--output-format</code></td><td>No</td><td>Platform default (see <a href="#midi-devices">Playback devices</a>)</td><td>ffmpeg output format used for playback.</td></tr>
         <tr><td><code>--device</code></td><td>No</td><td>Platform default (see <a href="#midi-devices">Playback devices</a>)</td><td>Output device passed to ffmpeg.</td></tr>
       </tbody>
@@ -779,7 +780,7 @@
         <tr>
           <td><code>audio spectrogram</code></td>
           <td><code>--file</code></td>
-          <td><code>--out-image</code>, <code>--width</code>, <code>--height</code>, <code>--low-freq</code>, <code>--high-freq</code>, <code>--mute</code>, <code>--output-format</code>, <code>--device</code></td>
+          <td><code>--out-image</code>, <code>--width</code>, <code>--height</code>, <code>--low-freq</code>, <code>--high-freq</code>, <code>--mute</code>, <code>--scale</code>, <code>--output-format</code>, <code>--device</code></td>
           <td><code>Wrote the spectrogram of '&lt;path&gt;' to '&lt;png&gt;': &lt;W&gt;x&lt;H&gt;, &lt;band&gt;</code> or <code>Revealed '&lt;path&gt;' (&lt;m:ss&gt;)</code></td>
         </tr>
       </tbody>

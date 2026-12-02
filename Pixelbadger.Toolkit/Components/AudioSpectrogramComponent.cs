@@ -8,7 +8,8 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace Pixelbadger.Toolkit.Components;
 
 public sealed record AudioSpectrogramOptions(
-    string File, string? OutImage, int? Width, int? Height, double? LowFreq, double? HighFreq, bool Mute, string? OutputFormat, string? Device);
+    string File, string? OutImage, int? Width, int? Height, double? LowFreq, double? HighFreq, bool Mute, string? OutputFormat, string? Device,
+    SpectrumScale Scale = SpectrumScale.Linear);
 
 /// <summary>
 /// Shows the spectrogram of an Ogg Opus file: as a PNG, or live while it plays, the picture painting itself in time with the
@@ -72,7 +73,7 @@ public sealed class AudioSpectrogramComponent
     internal static SpectrumRange ResolveRange(AudioSpectrogramOptions options, SpectralSignature? signature)
     {
         var fallback = signature?.Range ?? SpectrumRange.Default;
-        return new SpectrumRange(options.LowFreq ?? fallback.LowHz, options.HighFreq ?? fallback.HighHz).Validate();
+        return new SpectrumRange(options.LowFreq ?? fallback.LowHz, options.HighFreq ?? fallback.HighHz, options.Scale).Validate();
     }
 
     /// <summary>

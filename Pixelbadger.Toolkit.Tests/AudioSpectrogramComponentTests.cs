@@ -130,6 +130,8 @@ public class AudioSpectrogramComponentTests : IDisposable
         AudioSpectrogramComponent.ResolveRange(Options("f"), signature).Should().Be(new SpectrumRange(1000, 9000));
         AudioSpectrogramComponent.ResolveRange(Options("f", high: 12000), signature).Should().Be(new SpectrumRange(1000, 12000));
         AudioSpectrogramComponent.ResolveRange(Options("f", low: 200, high: 4000), signature).Should().Be(new SpectrumRange(200, 4000));
+        AudioSpectrogramComponent.ResolveRange(Options("f") with { Scale = SpectrumScale.Log }, signature)
+            .Should().Be(new SpectrumRange(1000, 9000, SpectrumScale.Log));
     }
 
     [Fact]

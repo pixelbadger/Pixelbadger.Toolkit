@@ -81,6 +81,18 @@ public class AudioSpectralCommandIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task Spectrogram_ShouldDrawALogAxis_WhenAsked()
+    {
+        var opus = P("log.opus");
+        (await Pbtk("audio", "paint-spectrum", "--image", Picture(), "--out-file", opus, "--duration", "1s")).ExitCode.Should().Be(0);
+
+        var r = await Pbtk("audio", "spectrogram", "--file", opus, "--out-image", P("log.png"), "--scale", "log");
+
+        r.ExitCode.Should().Be(0, r.Out + r.Err);
+        r.Out.Should().Contain("40x20, 500 Hz – 16 kHz (log)");
+    }
+
+    [Fact]
     public async Task Spectrogram_ShouldPlayMutedWithPlainOutput_WhenOutputIsRedirected()
     {
         var opus = P("short.opus");

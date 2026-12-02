@@ -318,6 +318,7 @@ public static class AudioCommand
         var lowFreqOption = new Option<double?>("--low-freq") { Description = $"Lowest frequency shown in Hz (default: the band the file was painted into, or {SpectrumRange.Default.LowHz})" };
         var highFreqOption = new Option<double?>("--high-freq") { Description = $"Highest frequency shown in Hz (default: the band the file was painted into, or {SpectrumRange.Default.HighHz})" };
         var muteOption = new Option<bool>("--mute") { Description = "Reveal in real time without playing sound (no ffmpeg needed)" };
+        var scaleOption = new Option<SpectrumScale>("--scale") { Description = "Frequency axis: linear (equal Hz per row, how paint-spectrum paints) or log (equal octaves per row)", DefaultValueFactory = _ => SpectrumScale.Linear };
         var outputFormatOption = new Option<string?>("--output-format") { Description = "ffmpeg output format used for playback (default: pulse on Linux, audiotoolbox on macOS, sdl2 on Windows)" };
         var deviceOption = new Option<string?>("--device") { Description = "Output device passed to ffmpeg (default: the system default output)" };
 
@@ -328,6 +329,7 @@ public static class AudioCommand
         command.Add(lowFreqOption);
         command.Add(highFreqOption);
         command.Add(muteOption);
+        command.Add(scaleOption);
         command.Add(outputFormatOption);
         command.Add(deviceOption);
 
@@ -351,7 +353,8 @@ public static class AudioCommand
                     parseResult.GetValue(highFreqOption),
                     parseResult.GetValue(muteOption),
                     parseResult.GetValue(outputFormatOption),
-                    parseResult.GetValue(deviceOption)), cancellationToken);
+                    parseResult.GetValue(deviceOption),
+                    parseResult.GetValue(scaleOption)), cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

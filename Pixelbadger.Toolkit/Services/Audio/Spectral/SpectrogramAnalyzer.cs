@@ -77,12 +77,11 @@ public static class SpectrogramAnalyzer
     {
         var first = new int[height];
         var last = new int[height];
-        var rowHz = range.Span / height;
         var maxBin = WindowSize / 2;
         for (var y = 0; y < height; y++)
         {
-            var top = range.HighHz - y * rowHz;
-            var bottom = top - rowHz;
+            var top = range.FrequencyAt((double)y / height);
+            var bottom = range.FrequencyAt((y + 1.0) / height);
             var a = (int)Math.Ceiling(bottom / BinHz) - 1;
             var b = (int)Math.Floor(top / BinHz) + 1;
             first[y] = Math.Clamp(a, 0, maxBin);

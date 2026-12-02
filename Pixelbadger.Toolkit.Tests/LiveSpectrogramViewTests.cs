@@ -66,6 +66,15 @@ public class LiveSpectrogramViewTests
     }
 
     [Fact]
+    public void Labels_ShouldPutTheGeometricMiddleInTheMiddle_WhenLog()
+    {
+        var range = new SpectrumRange(500, 16000, SpectrumScale.Log);
+
+        LiveSpectrogramView.Labels(range, 5, 8)[2].Should().Be("2.8 kHz ", "the geometric middle of 500 Hz - 16 kHz is 2.83 kHz");
+        LiveSpectrogramView.Gutter(range).Should().Be(8);
+    }
+
+    [Fact]
     public void Labels_ShouldSkipMiddle_WhenFewRows()
     {
         LiveSpectrogramView.Labels(SpectrumRange.Default, 2, 8).Should().Equal(" 16 kHz ", " 500 Hz ");

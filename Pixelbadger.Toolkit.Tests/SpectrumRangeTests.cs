@@ -63,6 +63,33 @@ public class SpectrumRangeTests
     }
 
     [Fact]
+    public void FrequencyAt_ShouldGiveEachOctaveEqualHeight_WhenLog()
+    {
+        var range = new SpectrumRange(250, 4000, SpectrumScale.Log);
+
+        range.FrequencyAt(0).Should().BeApproximately(4000, 1e-9);
+        range.FrequencyAt(0.25).Should().BeApproximately(2000, 1e-9);
+        range.FrequencyAt(0.5).Should().BeApproximately(1000, 1e-9);
+        range.FrequencyAt(1).Should().BeApproximately(250, 1e-9);
+        range.RowCentre(1, 4).Should().BeApproximately(1000 * Math.Sqrt(2), 1e-9);
+    }
+
+    [Fact]
+    public void FrequencyAt_ShouldStepEvenly_WhenLinear()
+    {
+        var range = new SpectrumRange(1000, 2000);
+
+        range.Scale.Should().Be(SpectrumScale.Linear);
+        range.FrequencyAt(0.5).Should().Be(1500);
+    }
+
+    [Fact]
+    public void ToString_ShouldMarkLogScale()
+    {
+        new SpectrumRange(500, 16000, SpectrumScale.Log).ToString().Should().Be("500 Hz – 16 kHz (log)");
+    }
+
+    [Fact]
     public void ToString_ShouldShowBothEdges()
     {
         SpectrumRange.Default.ToString().Should().Be("500 Hz – 16 kHz");

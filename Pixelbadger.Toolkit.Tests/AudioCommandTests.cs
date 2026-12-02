@@ -7,6 +7,7 @@ using Pixelbadger.Toolkit.Opus;
 using Pixelbadger.Toolkit.Opus.Ogg;
 using Pixelbadger.Toolkit.Services;
 using Pixelbadger.Toolkit.Services.Audio;
+using Pixelbadger.Toolkit.Services.Audio.Spectral;
 using Spectre.Console;
 
 namespace Pixelbadger.Toolkit.Tests;
@@ -75,7 +76,7 @@ public class AudioCommandTests : IDisposable
         paint.Options.Select(o => o.Name).Should().Equal("--image", "--out-file", "--duration", "--low-freq", "--high-freq", "--bitrate");
         spectrogram.Options.Where(o => o.Required).Select(o => o.Name).Should().Equal("--file");
         spectrogram.Options.Select(o => o.Name).Should().Equal(
-            "--file", "--out-image", "--width", "--height", "--low-freq", "--high-freq", "--mute", "--output-format", "--device");
+            "--file", "--out-image", "--width", "--height", "--low-freq", "--high-freq", "--mute", "--scale", "--output-format", "--device");
         spectrogram.Options.Where(o => o.HasImmutableDefault()).Select(o => o.Name).Should().Equal("--out-image");
         paint.Options.Should().NotContain(o => o.HasImmutableDefault());
     }
@@ -99,6 +100,9 @@ public class AudioCommandTests : IDisposable
         show.GetValue<int?>("--height").Should().BeNull();
         show.GetValue<double?>("--low-freq").Should().BeNull();
         show.GetValue<bool>("--mute").Should().BeFalse();
+        show.GetValue<SpectrumScale>("--scale").Should().Be(SpectrumScale.Linear);
+        audio.Parse("spectrogram --file a.opus --scale log").GetValue<SpectrumScale>("--scale").Should().Be(SpectrumScale.Log);
+        audio.Parse("spectrogram --file a.opus --scale bark").Errors.Should().NotBeEmpty();
         paint.Should().NotBeNull();
     }
 

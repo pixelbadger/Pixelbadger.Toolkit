@@ -79,7 +79,7 @@ public sealed class LiveSpectrogramView : ISpectrogramPlaybackView
 
     /// <summary>Label column width: the longest label plus a space.</summary>
     internal static int Gutter(SpectrumRange range) =>
-        new[] { range.HighHz, (range.LowHz + range.HighHz) / 2, range.LowHz }.Max(hz => SpectrumRange.Hz(hz).Length) + 1;
+        new[] { range.HighHz, range.FrequencyAt(0.5), range.LowHz }.Max(hz => SpectrumRange.Hz(hz).Length) + 1;
 
     /// <summary>Right-aligned frequency labels for each terminal row: the band's top edge, its middle and its bottom edge; blank elsewhere.</summary>
     internal static string[] Labels(SpectrumRange range, int terminalRows, int gutter)
@@ -89,7 +89,7 @@ public sealed class LiveSpectrogramView : ISpectrogramPlaybackView
         string Pad(double hz) => (SpectrumRange.Hz(hz) + " ").PadLeft(gutter);
         labels[0] = Pad(range.HighHz);
         if (terminalRows >= 5)
-            labels[terminalRows / 2] = Pad((range.LowHz + range.HighHz) / 2);
+            labels[terminalRows / 2] = Pad(range.FrequencyAt(0.5));
         if (terminalRows >= 2)
             labels[terminalRows - 1] = Pad(range.LowHz);
         return labels;

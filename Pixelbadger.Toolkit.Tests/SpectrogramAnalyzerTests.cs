@@ -70,6 +70,27 @@ public class SpectrogramAnalyzerTests
     }
 
     [Fact]
+    public void Analyze_ShouldGiveEachOctaveARow_WhenLog()
+    {
+        // 250 Hz - 4 kHz over 4 rows is one octave a row; 1414 Hz is the middle of the second (1 - 2 kHz).
+        var range = new SpectrumRange(250, 4000, SpectrumScale.Log);
+
+        var spectrum = SpectrogramAnalyzer.Analyze(SpectralTestSupport.Tone(1414, 24000), 1, 4, range);
+
+        Enumerable.Range(0, 4).MaxBy(y => spectrum.Level[y]).Should().Be(1);
+        spectrum.Level[0].Should().Be(0f);
+        spectrum.Level[3].Should().Be(0f);
+    }
+
+    [Fact]
+    public void BandBins_ShouldNarrowTowardTheBottom_WhenLog()
+    {
+        var (first, last) = SpectrogramAnalyzer.BandBins(8, new SpectrumRange(100, 12800, SpectrumScale.Log));
+
+        (last[0] - first[0]).Should().BeGreaterThan(8 * (last[7] - first[7]));
+    }
+
+    [Fact]
     public void BandBins_ShouldStayInsideTheSpectrum()
     {
         var (first, last) = SpectrogramAnalyzer.BandBins(4, new SpectrumRange(20, 20000));

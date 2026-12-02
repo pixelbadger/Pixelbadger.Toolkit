@@ -107,6 +107,7 @@ The project is .NET 10, and uses Microsoft's System.CommandLine library for buil
   - `pbtk audio paint-spectrum --image ./badger.png --out-file ./badger.opus`
   - `pbtk audio spectrogram --file ./badger.opus`
   - `pbtk audio spectrogram --file ./badger.opus --out-image ./badger-spectrogram.png --width 512`
+  - `pbtk audio spectrogram --file ./track.opus --scale log --low-freq 100 --high-freq 20000`
   - `pbtk mcp serve`
   - `pbtk mcp serve --profile text-tools --port 5200`
   - `pbtk mcp save --name text-tools --include strings interpreters/brainfuck --port 5200`
