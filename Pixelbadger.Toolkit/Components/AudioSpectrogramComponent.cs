@@ -47,8 +47,7 @@ public sealed class AudioSpectrogramComponent
     public async Task<int> RunAsync(AudioSpectrogramOptions options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
-        if (options.OutImage is not null)
-            ValidateImageSize(options.Width, options.Height);
+        ValidateImageSize(options.Width, options.Height);
 
         var (file, _) = AudioCommandSupport.ReadOpusFile(options.File);
         if (file.DurationSamples == 0)
@@ -67,8 +66,15 @@ public sealed class AudioSpectrogramComponent
             return 0;
         }
 
-        return await PlayAsync(options, new SpectrogramPlaybackInfo(options.File, audio, range, signature?.Aspect), cancellationToken);
+        return await PlayAsync(options, new SpectrogramPlaybackInfo(options.File, audio, range, ResolveAspect(options, signature)), cancellationToken);
     }
+
+    /// <summary>
+    /// The live view's shape: --width and --height together set it for any file; otherwise a painted file keeps its image's
+    /// shape; otherwise none, and the view fills the terminal.
+    /// </summary>
+    internal static double? ResolveAspect(AudioSpectrogramOptions options, SpectralSignature? signature) =>
+        options.Width is { } w && options.Height is { } h ? (double)w / h : signature?.Aspect;
 
     internal static SpectrumRange ResolveRange(AudioSpectrogramOptions options, SpectralSignature? signature)
     {

@@ -313,7 +313,7 @@ public static class AudioCommand
         var fileOption = new Option<string>("--file") { Description = "Ogg Opus file to show", Required = true };
         // Not configurable: a saved default would silently overwrite a file and stop every run from playing.
         var outImageOption = new Option<string?>("--out-image") { Description = "Write the spectrogram to this PNG instead of playing the file" }.WithImmutableDefault();
-        var widthOption = new Option<int?>("--width") { Description = $"PNG width in pixels (16 to 8192; default: the painted image's width, or {AudioSpectrogramComponent.DefaultWidth})" };
+        var widthOption = new Option<int?>("--width") { Description = $"PNG width in pixels (16 to 8192; default: the painted image's width, or {AudioSpectrogramComponent.DefaultWidth}). With --height, also sets the live view's shape" };
         var heightOption = new Option<int?>("--height") { Description = $"PNG height in pixels (16 to 4096; default: the painted image's height, or {AudioSpectrogramComponent.DefaultHeight}). Give one of --width and --height and the other keeps the painted image's shape" };
         var lowFreqOption = new Option<double?>("--low-freq") { Description = $"Lowest frequency shown in Hz (default: the band the file was painted into, or {SpectrumRange.Default.LowHz})" };
         var highFreqOption = new Option<double?>("--high-freq") { Description = $"Highest frequency shown in Hz (default: the band the file was painted into, or {SpectrumRange.Default.HighHz})" };

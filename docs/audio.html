@@ -576,7 +576,9 @@
         <code>--low-freq</code> and <code>--high-freq</code> override either edge.</li>
       <li><strong>Shape:</strong> a painted file is shown at its source image's shape, as large as the terminal
         allows, however long the sound is. Other audio fills the terminal. A PNG of a painted file is written at the
-        source image's own size by default (see <code>--width</code> and <code>--height</code>).</li>
+        source image's own size by default (see <code>--width</code> and <code>--height</code>). Give both
+        <code>--width</code> and <code>--height</code> without <code>--out-image</code> and the live view takes that
+        shape instead, which frames images hidden in audio from other sources.</li>
     </ul>
     <p>
       Each column is a 2048-sample (43 ms) Hann-windowed FFT centred on that column's moment. Each row takes the

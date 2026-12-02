@@ -169,6 +169,25 @@ public class AudioSpectrogramComponentTests : IDisposable
     }
 
     [Fact]
+    public void ResolveAspect_ShouldPreferWidthAndHeightThenSignature()
+    {
+        var signed = new SpectralSignature(SpectrumRange.Default, 300, 200);
+
+        AudioSpectrogramComponent.ResolveAspect(Options("f", width: 463, height: 433), signed).Should().BeApproximately(463.0 / 433, 1e-12);
+        AudioSpectrogramComponent.ResolveAspect(Options("f", width: 463), signed).Should().Be(1.5);
+        AudioSpectrogramComponent.ResolveAspect(Options("f", width: null), null).Should().BeNull();
+        AudioSpectrogramComponent.ResolveAspect(Options("f", width: 463), null).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task RunAsync_ShouldShapeTheLiveView_WhenWidthAndHeightGivenForUnsignedFile()
+    {
+        await Component().RunAsync(Options(ToneFile(), width: 400, height: 100), CancellationToken.None);
+
+        _view.Info!.Aspect.Should().Be(4);
+    }
+
+    [Fact]
     public async Task RunAsync_ShouldPassAspectToView_WhenFileIsSigned()
     {
         var file = ToneFile(signature: new SpectralSignature(SpectrumRange.Default, 300, 200));
@@ -256,7 +275,11 @@ public class AudioSpectrogramComponentTests : IDisposable
     [InlineData(64, 5000, "--height must be between 16 and 4096")]
     public async Task RunAsync_ShouldThrow_WhenImageSizeIsInvalid(int width, int? height, string message)
     {
-        var act = () => Component().RunAsync(Options(P("unread.opus"), P("o.png"), width, height), CancellationToken.None);
+        var withImage = () => Component().RunAsync(Options(P("unread.opus"), P("o.png"), width, height), CancellationToken.None);
+        var live = () => Component().RunAsync(Options(P("unread.opus"), null, width, height), CancellationToken.None);
+
+        await live.Should().ThrowAsync<InvalidOperationException>().WithMessage(message);
+        var act = withImage;
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage(message);
     }
