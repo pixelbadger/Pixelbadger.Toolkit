@@ -95,7 +95,7 @@ public class AudioCommandTests : IDisposable
 
         var show = audio.Parse("spectrogram --file a.opus");
         show.Errors.Should().BeEmpty();
-        show.GetValue<int>("--width").Should().Be(1024);
+        show.GetValue<int?>("--width").Should().BeNull();
         show.GetValue<int?>("--height").Should().BeNull();
         show.GetValue<double?>("--low-freq").Should().BeNull();
         show.GetValue<bool>("--mute").Should().BeFalse();

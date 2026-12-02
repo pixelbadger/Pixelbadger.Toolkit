@@ -484,9 +484,12 @@
       to a peak of &minus;1 dBFS.
     </p>
     <p>
-      The file is signed. Its Opus comment header records the band and the source image's aspect ratio
-      (<code>PBTK_SPECTRUM_LOW</code>, <code>PBTK_SPECTRUM_HIGH</code>, <code>PBTK_SPECTRUM_ASPECT</code>).
-      <code>spectrogram</code> uses them to frame the picture without being told. Other players ignore them.
+      The file is signed. Its Opus comment header records the band and the source image's size in pixels
+      (<code>PBTK_SPECTRUM_LOW</code>, <code>PBTK_SPECTRUM_HIGH</code>, <code>PBTK_SPECTRUM_WIDTH</code>,
+      <code>PBTK_SPECTRUM_HEIGHT</code>). <code>spectrogram</code> uses them to reproduce the picture at its true
+      shape, and with <code>--out-image</code> at its original size, however long the sound is. Other players ignore
+      them. The tags are ordinary Vorbis comments, so any tool that writes Opus metadata can sign a file; keys are
+      matched case-insensitively.
     </p>
 
     <h3>Options</h3>
@@ -571,9 +574,9 @@
         crimson and pink. These are the oscilloscope's left and right channel colours. Mono files are uniformly centred.</li>
       <li><strong>Band:</strong> for a painted file, the band it was painted into. Otherwise 500 Hz to 16 kHz.
         <code>--low-freq</code> and <code>--high-freq</code> override either edge.</li>
-      <li><strong>Shape:</strong> a painted file is shown at its source image's aspect ratio, as large as the terminal
-        allows. Other audio fills the terminal. In a PNG, the height follows the same rule unless <code>--height</code>
-        is given.</li>
+      <li><strong>Shape:</strong> a painted file is shown at its source image's shape, as large as the terminal
+        allows, however long the sound is. Other audio fills the terminal. A PNG of a painted file is written at the
+        source image's own size by default (see <code>--width</code> and <code>--height</code>).</li>
     </ul>
     <p>
       Each column is a 2048-sample (43 ms) Hann-windowed FFT centred on that column's moment. Each row takes the
@@ -586,8 +589,8 @@
       <tbody>
         <tr><td><code>--file</code></td><td>Yes</td><td>&mdash;</td><td>Ogg Opus file to show. Mono or stereo.</td></tr>
         <tr><td><code>--out-image</code></td><td>No</td><td>&mdash;</td><td>Write the spectrogram to this PNG instead of playing the file. Not <a href="config.html">configurable</a>, so a saved default can never overwrite a file unasked.</td></tr>
-        <tr><td><code>--width</code></td><td>No</td><td><code>1024</code></td><td>PNG width in pixels (16 to 8192). Used only with <code>--out-image</code>.</td></tr>
-        <tr><td><code>--height</code></td><td>No</td><td>Aspect ratio, or <code>384</code></td><td>PNG height in pixels (16 to 4096). Defaults to <code>--width</code> divided by the painted image's aspect ratio, or 384 for other audio.</td></tr>
+        <tr><td><code>--width</code></td><td>No</td><td>Painted width, or <code>1024</code></td><td>PNG width in pixels (16 to 8192). Used only with <code>--out-image</code>.</td></tr>
+        <tr><td><code>--height</code></td><td>No</td><td>Painted height, or <code>384</code></td><td>PNG height in pixels (16 to 4096). For a painted file: give neither and the PNG is the source image's size (scaled down uniformly if it exceeds the limits); give one and the other keeps the image's shape. For other audio the defaults are 1024 by 384.</td></tr>
         <tr><td><code>--low-freq</code></td><td>No</td><td>Painted band, or <code>500</code></td><td>Lowest frequency shown, in Hz.</td></tr>
         <tr><td><code>--high-freq</code></td><td>No</td><td>Painted band, or <code>16000</code></td><td>Highest frequency shown, in Hz.</td></tr>
         <tr><td><code>--mute</code></td><td>No</td><td>off</td><td>Reveal in real time without playing any sound. ffmpeg is not needed.</td></tr>

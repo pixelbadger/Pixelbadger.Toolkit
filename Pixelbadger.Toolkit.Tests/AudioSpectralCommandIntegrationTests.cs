@@ -55,7 +55,7 @@ public class AudioSpectralCommandIntegrationTests : IDisposable
         probe.Duration.Should().BeApproximately(2 + 312 / 48000.0, 0.002);
 
         show.ExitCode.Should().Be(0, show.Out + show.Err);
-        show.Out.Should().Contain("80x40, 500 Hz – 16 kHz", "the signed aspect ratio of 2 sets the height");
+        show.Out.Should().Contain("80x40, 500 Hz – 16 kHz", "the painted 40x20 image's shape sets the height");
         using var spectrum = Image.Load<Rgb24>(png);
         static int Brightness(Rgb24 c) => c.R + c.G + c.B;
         Brightness(spectrum[10, 10]).Should().BeGreaterThan(400, "the lit top-left quadrant");
@@ -64,6 +64,20 @@ public class AudioSpectralCommandIntegrationTests : IDisposable
         Brightness(spectrum[10, 30]).Should().BeLessThan(150, "the dark bottom-left quadrant");
         // Yellow is warm (red over blue) and cyan cool: the stereo position carries the colour.
         (spectrum[10, 10].R - spectrum[10, 10].B).Should().BeGreaterThan(spectrum[70, 30].R - spectrum[70, 30].B + 60);
+    }
+
+    [Fact]
+    public async Task Spectrogram_ShouldReproduceThePaintedImageSize_WhenNoSizeGiven()
+    {
+        var opus = P("size.opus");
+        var png = P("size.png");
+        (await Pbtk("audio", "paint-spectrum", "--image", Picture(), "--out-file", opus, "--duration", "1s")).ExitCode.Should().Be(0);
+
+        var r = await Pbtk("audio", "spectrogram", "--file", opus, "--out-image", png);
+
+        r.ExitCode.Should().Be(0, r.Out + r.Err);
+        using var image = Image.Load<Rgb24>(png);
+        (image.Width, image.Height).Should().Be((40, 20));
     }
 
     [Fact]
@@ -105,6 +119,6 @@ public class AudioSpectralCommandIntegrationTests : IDisposable
         await Pbtk("audio", "paint-spectrum", "--image", Picture(), "--out-file", opus, "--duration", "1s", "--low-freq", "1000", "--high-freq", "12000");
 
         using var stream = File.OpenRead(opus);
-        SpectralSignature.From(OggOpusFile.Read(stream)).Should().Be(new SpectralSignature(new SpectrumRange(1000, 12000), 2));
+        SpectralSignature.From(OggOpusFile.Read(stream)).Should().Be(new SpectralSignature(new SpectrumRange(1000, 12000), 40, 20));
     }
 }

@@ -10,7 +10,7 @@ namespace Pixelbadger.Toolkit.Components;
 
 public sealed record AudioPaintSpectrumOptions(string Image, string OutFile, string Duration, double LowFreq, double HighFreq, int Bitrate);
 
-/// <summary>Paints an image into the spectrum of a new stereo Ogg Opus file, signed with the band and aspect it was painted at.</summary>
+/// <summary>Paints an image into the spectrum of a new stereo Ogg Opus file, signed with the band it was painted into and the image's size.</summary>
 public sealed class AudioPaintSpectrumComponent
 {
     /// <summary>Below about 384 kbps Opus folds bands and smudges the high half of the picture.</summary>
@@ -51,13 +51,13 @@ public sealed class AudioPaintSpectrumComponent
         AudioCommandSupport.EnsureOpusAvailable();
         var frames = (int)AudioCommandSupport.ToSamples(duration);
         var columns = Math.Max(2, (int)Math.Round(duration.TotalSeconds * ColumnsPerSecond));
-        var (image, aspect) = await LoadAsync(options.Image, columns, cancellationToken);
+        var (image, sourceWidth, sourceHeight) = await LoadAsync(options.Image, columns, cancellationToken);
 
         var pcm = SpectralPainter.Paint(image, frames, range, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
         var encoded = new OpusPcmEncoder(_factory).Encode(pcm.ToInterleaved16(), new OpusEncodeSettings(2, options.Bitrate));
-        var signature = new SpectralSignature(range, aspect);
+        var signature = new SpectralSignature(range, sourceWidth, sourceHeight);
         var file = OpusSpliceEditor.CreateRecording(encoded, 2) with { TagsPacket = signature.ToTags().ToBytes() };
         AtomicFile.Replace(options.OutFile, stream => file.Write(stream, (uint)Random.Shared.NextInt64(1, uint.MaxValue)));
 
@@ -66,8 +66,8 @@ public sealed class AudioPaintSpectrumComponent
         _output.WriteLine($"See it with: pbtk audio spectrogram --file {Quote(options.OutFile)}");
     }
 
-    /// <summary>The image resized to <paramref name="columns"/> x <see cref="Rows"/>, and its original width / height.</summary>
-    internal static async Task<(SpectralImage Image, double Aspect)> LoadAsync(string path, int columns, CancellationToken cancellationToken)
+    /// <summary>The image resized to <paramref name="columns"/> x <see cref="Rows"/>, and its original size in pixels.</summary>
+    internal static async Task<(SpectralImage Image, int Width, int Height)> LoadAsync(string path, int columns, CancellationToken cancellationToken)
     {
         Image<Rgba32> image;
         try
@@ -81,7 +81,7 @@ public sealed class AudioPaintSpectrumComponent
 
         using (image)
         {
-            var aspect = (double)image.Width / image.Height;
+            var (width, height) = (image.Width, image.Height);
             image.Mutate(x => x.Resize(new ResizeOptions
             {
                 Size = new Size(columns, Rows),
@@ -90,7 +90,7 @@ public sealed class AudioPaintSpectrumComponent
             }));
             var rgba = new byte[columns * Rows * 4];
             image.CopyPixelDataTo(rgba);
-            return (SpectralImage.FromRgba(columns, Rows, rgba), aspect);
+            return (SpectralImage.FromRgba(columns, Rows, rgba), width, height);
         }
     }
 

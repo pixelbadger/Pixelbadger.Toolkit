@@ -8,14 +8,15 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace Pixelbadger.Toolkit.Components;
 
 public sealed record AudioSpectrogramOptions(
-    string File, string? OutImage, int Width, int? Height, double? LowFreq, double? HighFreq, bool Mute, string? OutputFormat, string? Device);
+    string File, string? OutImage, int? Width, int? Height, double? LowFreq, double? HighFreq, bool Mute, string? OutputFormat, string? Device);
 
 /// <summary>
 /// Shows the spectrogram of an Ogg Opus file: as a PNG, or live while it plays, the picture painting itself in time with the
-/// sound. A file made by <c>audio paint-spectrum</c> carries its band and aspect ratio, which are used unless overridden.
+/// sound. A file made by <c>audio paint-spectrum</c> carries its band and its image's pixel size, which are used unless overridden, so the picture comes back at its true shape.
 /// </summary>
 public sealed class AudioSpectrogramComponent
 {
+    public const int DefaultWidth = 1024;
     public const int DefaultHeight = 384;
     public const int MinImageSize = 16;
     public const int MaxImageWidth = 8192;
@@ -74,13 +75,29 @@ public sealed class AudioSpectrogramComponent
         return new SpectrumRange(options.LowFreq ?? fallback.LowHz, options.HighFreq ?? fallback.HighHz).Validate();
     }
 
-    /// <summary>The PNG height: as given, else the painted image's aspect at this width, else <see cref="DefaultHeight"/>.</summary>
-    internal static int ResolveHeight(int width, int? height, SpectralSignature? signature) =>
-        height ?? (signature is null
-            ? DefaultHeight
-            : Math.Clamp((int)Math.Round(width / signature.Aspect), MinImageSize, MaxImageHeight));
+    /// <summary>
+    /// The PNG size. Both given: as given. One given: the other follows the painted image's aspect ratio. Neither: the painted
+    /// image's own size, shrunk to fit the limits if needed. Unsigned audio falls back to <see cref="DefaultWidth"/> x
+    /// <see cref="DefaultHeight"/>.
+    /// </summary>
+    internal static (int Width, int Height) ResolveSize(int? width, int? height, SpectralSignature? signature)
+    {
+        if (width is { } w && height is { } h) return (w, h);
+        if (signature is null) return (width ?? DefaultWidth, height ?? DefaultHeight);
+        var aspect = signature.Aspect;
+        if (width is { } given) return (given, ClampHeight(given / aspect));
+        if (height is { } tall) return (ClampWidth(tall * aspect), tall);
 
-    private static void ValidateImageSize(int width, int? height)
+        // The painted size, scaled down uniformly when it is beyond the limits.
+        var scale = Math.Min(1.0, Math.Min((double)MaxImageWidth / signature.Width, (double)MaxImageHeight / signature.Height));
+        return (ClampWidth(signature.Width * scale), ClampHeight(signature.Height * scale));
+    }
+
+    private static int ClampWidth(double w) => Math.Clamp((int)Math.Round(w), MinImageSize, MaxImageWidth);
+
+    private static int ClampHeight(double h) => Math.Clamp((int)Math.Round(h), MinImageSize, MaxImageHeight);
+
+    private static void ValidateImageSize(int? width, int? height)
     {
         if (width is < MinImageSize or > MaxImageWidth)
             throw new InvalidOperationException($"--width must be between {MinImageSize} and {MaxImageWidth}");
@@ -90,8 +107,7 @@ public sealed class AudioSpectrogramComponent
 
     private void WriteImage(AudioSpectrogramOptions options, StereoPcm audio, SpectrumRange range, SpectralSignature? signature, CancellationToken cancellationToken)
     {
-        var width = options.Width;
-        var height = ResolveHeight(width, options.Height, signature);
+        var (width, height) = ResolveSize(options.Width, options.Height, signature);
         var spectrum = SpectrogramAnalyzer.Analyze(audio, width, height, range, cancellationToken);
 
         using var image = new Image<Rgb24>(width, height);

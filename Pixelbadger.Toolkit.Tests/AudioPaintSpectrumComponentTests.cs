@@ -54,7 +54,7 @@ public class AudioPaintSpectrumComponentTests : IDisposable
         var file = Load(outFile);
         file.Head.ChannelCount.Should().Be(2);
         file.DurationSamples.Should().Be(96000);
-        SpectralSignature.From(file).Should().Be(new SpectralSignature(new SpectrumRange(500, 16000), 2));
+        SpectralSignature.From(file).Should().Be(new SpectralSignature(new SpectrumRange(500, 16000), 64, 32));
         _output.ToString().Should().Be(
             $"Painted '{P("split.png")}' into '{outFile}': 2.000s, 500 Hz – 16 kHz{Environment.NewLine}" +
             $"See it with: pbtk audio spectrogram --file {outFile}{Environment.NewLine}");
@@ -84,13 +84,13 @@ public class AudioPaintSpectrumComponentTests : IDisposable
     }
 
     [Fact]
-    public async Task LoadAsync_ShouldResizeToRowsAndReportAspect()
+    public async Task LoadAsync_ShouldResizeToRowsAndReportOriginalSize()
     {
-        var (image, aspect) = await AudioPaintSpectrumComponent.LoadAsync(SplitImage(30, 10), 50, CancellationToken.None);
+        var (image, width, height) = await AudioPaintSpectrumComponent.LoadAsync(SplitImage(30, 10), 50, CancellationToken.None);
 
         image.Width.Should().Be(50);
         image.Height.Should().Be(AudioPaintSpectrumComponent.Rows);
-        aspect.Should().Be(3);
+        (width, height).Should().Be((30, 10));
         image.Level[0].Should().BeApproximately(1f, 0.01f);
         image.Level[49].Should().BeApproximately(0f, 0.01f);
     }

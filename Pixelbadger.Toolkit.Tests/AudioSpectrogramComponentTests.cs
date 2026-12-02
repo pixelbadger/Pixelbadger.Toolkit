@@ -47,7 +47,7 @@ public class AudioSpectrogramComponentTests : IDisposable
     private AudioSpectrogramComponent Component() =>
         new(new OpusCodecFactory(), _sinkFactory.Object, _silentFactory.Object, () => _view, _output);
 
-    private static AudioSpectrogramOptions Options(string file, string? outImage = null, int width = 64, int? height = null,
+    private static AudioSpectrogramOptions Options(string file, string? outImage = null, int? width = 64, int? height = null,
         double? low = null, double? high = null, bool mute = false) =>
         new(file, outImage, width, height, low, high, mute, "fmt", "dev");
 
@@ -97,9 +97,9 @@ public class AudioSpectrogramComponentTests : IDisposable
     }
 
     [Fact]
-    public async Task RunAsync_ShouldUseThePaintedBandAndAspect_WhenFileIsSigned()
+    public async Task RunAsync_ShouldUseThePaintedBandAndShape_WhenFileIsSigned()
     {
-        var file = ToneFile(signature: new SpectralSignature(new SpectrumRange(1000, 9000), 4));
+        var file = ToneFile(signature: new SpectralSignature(new SpectrumRange(1000, 9000), 400, 100));
         var png = P("spec.png");
 
         await Component().RunAsync(Options(file, png, width: 100), CancellationToken.None);
@@ -110,9 +110,21 @@ public class AudioSpectrogramComponentTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_ShouldReproduceThePaintedImagesSize_WhenNoSizeGiven()
+    {
+        var file = ToneFile(signature: new SpectralSignature(SpectrumRange.Default, 300, 120));
+        var png = P("spec.png");
+
+        await Component().RunAsync(Options(file, png, width: null), CancellationToken.None);
+
+        using var image = Image.Load<Rgb24>(png);
+        (image.Width, image.Height).Should().Be((300, 120));
+    }
+
+    [Fact]
     public void ResolveRange_ShouldPreferOptionsThenSignatureThenDefault()
     {
-        var signature = new SpectralSignature(new SpectrumRange(1000, 9000), 1);
+        var signature = new SpectralSignature(new SpectrumRange(1000, 9000), 10, 10);
 
         AudioSpectrogramComponent.ResolveRange(Options("f"), null).Should().Be(SpectrumRange.Default);
         AudioSpectrogramComponent.ResolveRange(Options("f"), signature).Should().Be(new SpectrumRange(1000, 9000));
@@ -121,13 +133,19 @@ public class AudioSpectrogramComponentTests : IDisposable
     }
 
     [Fact]
-    public void ResolveHeight_ShouldPreferOptionThenAspectThenDefault()
+    public void ResolveSize_ShouldPreferOptionsThenPaintedSizeThenDefault()
     {
-        AudioSpectrogramComponent.ResolveHeight(1000, 77, null).Should().Be(77);
-        AudioSpectrogramComponent.ResolveHeight(1000, null, null).Should().Be(384);
-        AudioSpectrogramComponent.ResolveHeight(1000, null, new SpectralSignature(SpectrumRange.Default, 2)).Should().Be(500);
-        AudioSpectrogramComponent.ResolveHeight(1000, null, new SpectralSignature(SpectrumRange.Default, 100)).Should().Be(16);
-        AudioSpectrogramComponent.ResolveHeight(100, null, new SpectralSignature(SpectrumRange.Default, 0.001)).Should().Be(4096);
+        SpectralSignature Signed(int w, int h) => new(SpectrumRange.Default, w, h);
+
+        AudioSpectrogramComponent.ResolveSize(1000, 77, Signed(1, 1)).Should().Be((1000, 77));
+        AudioSpectrogramComponent.ResolveSize(null, null, null).Should().Be((1024, 384));
+        AudioSpectrogramComponent.ResolveSize(500, null, null).Should().Be((500, 384));
+        AudioSpectrogramComponent.ResolveSize(null, null, Signed(512, 512)).Should().Be((512, 512));
+        AudioSpectrogramComponent.ResolveSize(1000, null, Signed(200, 100)).Should().Be((1000, 500));
+        AudioSpectrogramComponent.ResolveSize(null, 300, Signed(200, 100)).Should().Be((600, 300));
+        AudioSpectrogramComponent.ResolveSize(1000, null, Signed(10000, 100)).Should().Be((1000, 16));
+        AudioSpectrogramComponent.ResolveSize(null, null, Signed(16384, 1024)).Should().Be((8192, 512), "scaled down uniformly to fit");
+        AudioSpectrogramComponent.ResolveSize(null, null, Signed(4, 4)).Should().Be((16, 16));
     }
 
     [Fact]
@@ -151,7 +169,7 @@ public class AudioSpectrogramComponentTests : IDisposable
     [Fact]
     public async Task RunAsync_ShouldPassAspectToView_WhenFileIsSigned()
     {
-        var file = ToneFile(signature: new SpectralSignature(SpectrumRange.Default, 1.5));
+        var file = ToneFile(signature: new SpectralSignature(SpectrumRange.Default, 300, 200));
 
         await Component().RunAsync(Options(file), CancellationToken.None);
 
