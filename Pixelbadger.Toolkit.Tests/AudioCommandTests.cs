@@ -7,6 +7,7 @@ using Pixelbadger.Toolkit.Opus;
 using Pixelbadger.Toolkit.Opus.Ogg;
 using Pixelbadger.Toolkit.Services;
 using Pixelbadger.Toolkit.Services.Audio;
+using Pixelbadger.Toolkit.Services.Audio.Spectral;
 using Spectre.Console;
 
 namespace Pixelbadger.Toolkit.Tests;
@@ -56,12 +57,53 @@ public class AudioCommandTests : IDisposable
     }
 
     [Fact]
-    public void Create_ShouldDefineRecordInsertOverwritePlayMidi_WhenBuilt()
+    public void Create_ShouldDefineEveryAudioAction_WhenBuilt()
     {
         var audio = AudioCommand.Create();
 
         audio.Name.Should().Be("audio");
-        audio.Subcommands.Select(c => c.Name).Should().Equal("record", "insert", "overwrite", "play-midi");
+        audio.Subcommands.Select(c => c.Name).Should().Equal("record", "insert", "overwrite", "play-midi", "paint-spectrum", "spectrogram");
+    }
+
+    [Fact]
+    public void Create_ShouldDeclareSpectralOptions_WhenBuilt()
+    {
+        var audio = AudioCommand.Create();
+        var paint = audio.Subcommands.Single(c => c.Name == "paint-spectrum");
+        var spectrogram = audio.Subcommands.Single(c => c.Name == "spectrogram");
+
+        paint.Options.Where(o => o.Required).Select(o => o.Name).Should().Equal("--image", "--out-file");
+        paint.Options.Select(o => o.Name).Should().Equal("--image", "--out-file", "--duration", "--low-freq", "--high-freq", "--bitrate");
+        spectrogram.Options.Where(o => o.Required).Select(o => o.Name).Should().Equal("--file");
+        spectrogram.Options.Select(o => o.Name).Should().Equal(
+            "--file", "--out-image", "--width", "--height", "--low-freq", "--high-freq", "--mute", "--scale", "--output-format", "--device");
+        spectrogram.Options.Where(o => o.HasImmutableDefault()).Select(o => o.Name).Should().Equal("--out-image");
+        paint.Options.Should().NotContain(o => o.HasImmutableDefault());
+    }
+
+    [Fact]
+    public void Create_ShouldDefaultSpectralOptions_WhenOmitted()
+    {
+        var audio = AudioCommand.Create();
+        var parse = audio.Parse("paint-spectrum --image a.png --out-file b.opus");
+        var paint = audio.Subcommands.Single(c => c.Name == "paint-spectrum");
+
+        parse.Errors.Should().BeEmpty();
+        parse.GetValue<string>("--duration").Should().Be("10s");
+        parse.GetValue<double>("--low-freq").Should().Be(500);
+        parse.GetValue<double>("--high-freq").Should().Be(16000);
+        parse.GetValue<int>("--bitrate").Should().Be(384000);
+
+        var show = audio.Parse("spectrogram --file a.opus");
+        show.Errors.Should().BeEmpty();
+        show.GetValue<int?>("--width").Should().BeNull();
+        show.GetValue<int?>("--height").Should().BeNull();
+        show.GetValue<double?>("--low-freq").Should().BeNull();
+        show.GetValue<bool>("--mute").Should().BeFalse();
+        show.GetValue<SpectrumScale>("--scale").Should().Be(SpectrumScale.Linear);
+        audio.Parse("spectrogram --file a.opus --scale log").GetValue<SpectrumScale>("--scale").Should().Be(SpectrumScale.Log);
+        audio.Parse("spectrogram --file a.opus --scale bark").Errors.Should().NotBeEmpty();
+        paint.Should().NotBeNull();
     }
 
     [Fact]

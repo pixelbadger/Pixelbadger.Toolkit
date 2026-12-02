@@ -10,7 +10,7 @@
 
 <header>
   <h1>Audio <span class="badge">audio</span></h1>
-  <div class="subtitle">Record Ogg Opus audio, insert or overwrite sections of an existing file by splicing packets, and play MIDI files through a SoundFont synthesiser</div>
+  <div class="subtitle">Record Ogg Opus audio, insert or overwrite sections of an existing file by splicing packets, play MIDI files through a SoundFont synthesiser, and paint images into sound</div>
   <div class="meta">Pixelbadger Toolkit &mdash; <code>pbtk audio</code> &mdash; <a href="index.html" style="color:#60a5fa">&#8592; all topics</a></div>
 </header>
 
@@ -21,6 +21,8 @@
   <a href="#insert">insert</a>
   <a href="#overwrite">overwrite</a>
   <a href="#play-midi">play-midi</a>
+  <a href="#paint-spectrum">paint-spectrum</a>
+  <a href="#spectrogram">spectrogram</a>
   <a href="#how-edits-work">How edits work</a>
   <a href="#command-ref">Command Reference</a>
 </nav>
@@ -36,7 +38,9 @@
       file, and writes a new <code>.opus</code> file. <code>insert</code> and <code>overwrite</code> put new
       audio into an existing file at a given time, editing the file in place. <code>play-midi</code> plays a
       Standard MIDI File live through the system audio output, synthesised with a SoundFont (<code>.sf2</code>)
-      file; it writes no file.
+      file; it writes no file. <code>paint-spectrum</code> hides an image in the spectrum of a new Ogg Opus file, and
+      <code>spectrogram</code> plays any Ogg Opus file while its spectrogram, and any image painted into it, draws
+      itself in the terminal.
     </p>
     <p>
       Edits do not decode and re-encode the whole file. Existing audio packets are copied byte for byte, and
@@ -433,6 +437,214 @@
     </div>
   </section>
 
+  <!-- PAINT-SPECTRUM -->
+  <section id="paint-spectrum">
+    <h2>paint-spectrum</h2>
+    <p>
+      Paints an image into sound. The result is a stereo Ogg Opus file whose spectrogram is the image. Played aloud it
+      is a shimmering wash of tones. Viewed with <a href="#spectrogram"><code>spectrogram</code></a>, or any spectrogram
+      viewer set to a linear frequency scale, the picture appears.
+    </p>
+    <figure style="margin:1.25rem 0;text-align:center">
+      <img src="images/badger-spectrogram.png" alt="The toolkit's pixel-art badger, recovered from the spectrogram of a painted Opus file" width="384" height="384" style="image-rendering:auto;border-radius:6px">
+      <figcaption style="color:#9ca3af;font-size:0.9rem">The toolkit's badger, painted into 10 seconds of Opus audio and read back out with <code>spectrogram --out-image</code>.</figcaption>
+    </figure>
+
+    <div class="cmd-block">
+      <span class="prompt">$ </span><span class="cmd">pbtk audio paint-spectrum</span>
+      <span class="opt"> --image</span> <span class="val">./badger.png</span>
+      <span class="opt"> --out-file</span> <span class="val">./badger.opus</span>
+    </div>
+
+    <div class="cmd-block">
+      <span class="prompt">$ </span><span class="cmd">pbtk audio paint-spectrum</span>
+      <span class="opt"> --image</span> <span class="val">./sunset.jpg</span>
+      <span class="opt"> --out-file</span> <span class="val">./sunset.opus</span>
+      <span class="opt"> --duration</span> <span class="val">30s</span>
+      <span class="opt"> --low-freq</span> <span class="val">2000</span>
+      <span class="opt"> --high-freq</span> <span class="val">18000</span>
+    </div>
+
+    <h3>How the image becomes sound</h3>
+    <ul>
+      <li><strong>Rows are frequencies.</strong> The image is resized to 256 rows. Each row becomes one sine oscillator
+        at that row's centre frequency, with the top row highest. Rows are spaced evenly from <code>--high-freq</code>
+        down to <code>--low-freq</code>.</li>
+      <li><strong>Columns are time.</strong> The image is stretched across <code>--duration</code> at 100 columns per
+        second. Each oscillator's loudness follows its row's pixels and is interpolated smoothly between columns.</li>
+      <li><strong>Brightness is loudness.</strong> Brightness is the Rec. 709 luma of the pixel. It maps onto a 60 dB
+        range: white is full level, mid-grey is 30 dB down, and black is silent. Transparent pixels count as black.</li>
+      <li><strong>Colour is stereo position.</strong> A pixel's warmth (red minus blue) pans its tone: blue pixels sound
+        from the left, red pixels from the right, and greys from the centre. <code>spectrogram</code> reads the stereo
+        balance back as colour.</li>
+    </ul>
+    <p>
+      Each oscillator starts at a fixed pseudo-random phase, so hundreds of tones sum to a soft noise rather than a click.
+      The same image always produces the same audio. The ends fade in and out over 10 ms, and the result is normalised
+      to a peak of &minus;1 dBFS.
+    </p>
+    <p>
+      The file is signed. Its Opus comment header records the band and the source image's size in pixels
+      (<code>PBTK_SPECTRUM_LOW</code>, <code>PBTK_SPECTRUM_HIGH</code>, <code>PBTK_SPECTRUM_WIDTH</code>,
+      <code>PBTK_SPECTRUM_HEIGHT</code>). <code>spectrogram</code> uses them to reproduce the picture at its true
+      shape, and with <code>--out-image</code> at its original size, however long the sound is. Other players ignore
+      them. The tags are ordinary Vorbis comments, so any tool that writes Opus metadata can sign a file; keys are
+      matched case-insensitively.
+    </p>
+
+    <h3>Options</h3>
+    <table>
+      <thead><tr><th>Option</th><th>Required</th><th>Default</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>--image</code></td><td>Yes</td><td>&mdash;</td><td>Image to paint, in any format ImageSharp reads (PNG, JPEG, GIF, BMP, WebP and more).</td></tr>
+        <tr><td><code>--out-file</code></td><td>Yes</td><td>&mdash;</td><td>Path of the <code>.opus</code> file to write. An existing file is replaced atomically.</td></tr>
+        <tr><td><code>--duration</code></td><td>No</td><td><code>10s</code></td><td>Length of the sound, from 1 second to 5 minutes, in the <a href="#time-format">time format</a>. This is the image's width in time.</td></tr>
+        <tr><td><code>--low-freq</code></td><td>No</td><td><code>500</code></td><td>Frequency of the bottom of the image, in Hz.</td></tr>
+        <tr><td><code>--high-freq</code></td><td>No</td><td><code>16000</code></td><td>Frequency of the top of the image, in Hz. 20 to 20000, and at least 500 above <code>--low-freq</code>.</td></tr>
+        <tr><td><code>--bitrate</code></td><td>No</td><td><code>384000</code></td><td>Opus bitrate in bits per second (6000 to 510000). Below about 384 kbps, Opus starts to smudge the upper half of the picture.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Requirements</h3>
+    <ul>
+      <li><strong>libopus</strong> (see <a href="#requirements">Requirements</a>). ffmpeg is not needed.</li>
+    </ul>
+
+    <h3>Output</h3>
+    <div class="cmd-block">
+      <span class="val">Painted './badger.png' into './badger.opus': 10.000s, 500 Hz – 16 kHz</span><br>
+      <span class="val">See it with: pbtk audio spectrogram --file ./badger.opus</span>
+    </div>
+    <p>On success the command exits with code <code>0</code>. <kbd>Ctrl+C</kbd> writes nothing and exits with code <code>130</code>.</p>
+
+    <div class="warning-box">
+      <strong>Error exits:</strong> each error prints <code>Error: &lt;message&gt;</code>, writes nothing and exits with code <code>1</code>.
+      <ul style="margin-top:0.5rem">
+        <li><code>Image file '&lt;path&gt;' not found</code></li>
+        <li><code>Could not read image '&lt;path&gt;': &lt;reason&gt;</code>: the file is not an image ImageSharp can decode.</li>
+        <li><code>--duration must be between 1s and 5m</code>, or <code>Invalid time '&lt;text&gt;'. ...</code> for a malformed time.</li>
+        <li><code>--low-freq and --high-freq must be between 20 and 20000 Hz</code></li>
+        <li><code>--high-freq must be at least 500 Hz above --low-freq</code></li>
+        <li><code>--bitrate must be between 6000 and 510000</code></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- SPECTROGRAM -->
+  <section id="spectrogram">
+    <h2>spectrogram</h2>
+    <p>
+      Shows the spectrogram of an Ogg Opus file. In a terminal it plays the file and draws the spectrogram as it goes,
+      from left to right in time with the sound. Each newly heard column glows briefly, and a bright scanline marks the
+      playhead. A painted image appears as you hear it. Below the spectrogram is a braille stereo oscilloscope of the
+      audio playing now. When playback ends, the finished picture stays on screen.
+    </p>
+    <p>
+      With <code>--out-image</code> it writes the spectrogram of the whole file to a PNG instead, and plays nothing. Any
+      Ogg Opus file works, not just painted ones: try a recording from <a href="#record"><code>record</code></a>.
+    </p>
+
+    <div class="cmd-block">
+      <span class="prompt">$ </span><span class="cmd">pbtk audio spectrogram</span>
+      <span class="opt"> --file</span> <span class="val">./badger.opus</span>
+    </div>
+
+    <div class="cmd-block">
+      <span class="prompt">$ </span><span class="cmd">pbtk audio spectrogram</span>
+      <span class="opt"> --file</span> <span class="val">./badger.opus</span>
+      <span class="opt"> --out-image</span> <span class="val">./badger-spectrogram.png</span>
+      <span class="opt"> --width</span> <span class="val">512</span>
+    </div>
+
+    <div class="cmd-block">
+      <span class="prompt">$ </span><span class="cmd">pbtk audio spectrogram</span>
+      <span class="opt"> --file</span> <span class="val">./memo.opus</span>
+      <span class="opt"> --low-freq</span> <span class="val">50</span>
+      <span class="opt"> --high-freq</span> <span class="val">4000</span>
+      <span class="opt"> --mute</span>
+    </div>
+
+    <h3>Reading the picture</h3>
+    <ul>
+      <li><strong>Axes:</strong> time runs left to right across the whole file. Frequency runs up the screen, on a linear
+        scale unless <code>--scale log</code> is given, and the left margin labels the top, middle and bottom of the band.</li>
+      <li><strong>Brightness:</strong> loudness over a 60 dB range, relative to the loudest moment in the file.
+        Centred sound runs a heat ramp from black through violet and amber to white.</li>
+      <li><strong>Colour:</strong> sound panned left cools toward indigo and cyan, and sound panned right warms toward
+        crimson and pink. These are the oscilloscope's left and right channel colours. Mono files are uniformly centred.</li>
+      <li><strong>Band:</strong> for a painted file, the band it was painted into. Otherwise 500 Hz to 16 kHz.
+        <code>--low-freq</code> and <code>--high-freq</code> override either edge.</li>
+      <li><strong>Shape:</strong> a painted file is shown at its source image's shape, as large as the terminal
+        allows, however long the sound is. Other audio fills the terminal. A PNG of a painted file is written at the
+        source image's own size by default (see <code>--width</code> and <code>--height</code>). Give both
+        <code>--width</code> and <code>--height</code> without <code>--out-image</code> and the live view takes that
+        shape instead, which frames images hidden in audio from other sources.</li>
+    </ul>
+    <p>
+      Each column is a 2048-sample (43 ms) Hann-windowed FFT centred on that column's moment. Each row takes the
+      strongest FFT bin in its band, widened by one bin either side.
+    </p>
+
+    <h3>Options</h3>
+    <table>
+      <thead><tr><th>Option</th><th>Required</th><th>Default</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>--file</code></td><td>Yes</td><td>&mdash;</td><td>Ogg Opus file to show. Mono or stereo.</td></tr>
+        <tr><td><code>--out-image</code></td><td>No</td><td>&mdash;</td><td>Write the spectrogram to this PNG instead of playing the file. Not <a href="config.html">configurable</a>, so a saved default can never overwrite a file unasked.</td></tr>
+        <tr><td><code>--width</code></td><td>No</td><td>Painted width, or <code>1024</code></td><td>PNG width in pixels (16 to 8192). Used only with <code>--out-image</code>.</td></tr>
+        <tr><td><code>--height</code></td><td>No</td><td>Painted height, or <code>384</code></td><td>PNG height in pixels (16 to 4096). For a painted file: give neither and the PNG is the source image's size (scaled down uniformly if it exceeds the limits); give one and the other keeps the image's shape. For other audio the defaults are 1024 by 384.</td></tr>
+        <tr><td><code>--low-freq</code></td><td>No</td><td>Painted band, or <code>500</code></td><td>Lowest frequency shown, in Hz.</td></tr>
+        <tr><td><code>--high-freq</code></td><td>No</td><td>Painted band, or <code>16000</code></td><td>Highest frequency shown, in Hz.</td></tr>
+        <tr><td><code>--mute</code></td><td>No</td><td>off</td><td>Reveal in real time without playing any sound. ffmpeg is not needed.</td></tr>
+        <tr><td><code>--scale</code></td><td>No</td><td><code>linear</code></td><td>Frequency axis. <code>linear</code> gives every row the same number of Hz, which is how <code>paint-spectrum</code> paints. <code>log</code> gives every octave the same height, which suits music and images hidden by other tools. The middle label shows the band's geometric middle.</td></tr>
+        <tr><td><code>--output-format</code></td><td>No</td><td>Platform default (see <a href="#midi-devices">Playback devices</a>)</td><td>ffmpeg output format used for playback.</td></tr>
+        <tr><td><code>--device</code></td><td>No</td><td>Platform default (see <a href="#midi-devices">Playback devices</a>)</td><td>Output device passed to ffmpeg.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Requirements</h3>
+    <ul>
+      <li><strong>libopus</strong> to decode the file.</li>
+      <li><strong>ffmpeg</strong> on <code>PATH</code> for playback, as for <a href="#play-midi"><code>play-midi</code></a>. Not needed with <code>--mute</code> or <code>--out-image</code>.</li>
+      <li>A terminal with 24-bit colour shows the spectrogram best.</li>
+    </ul>
+
+    <h3>Output</h3>
+    <p>With <code>--out-image</code>:</p>
+    <div class="cmd-block">
+      <span class="val">Wrote the spectrogram of './badger.opus' to './badger-spectrogram.png': 512x512, 500 Hz – 16 kHz</span>
+    </div>
+    <p>After live playback, below the finished picture:</p>
+    <div class="cmd-block">
+      <span class="val">Revealed './badger.opus' (0:10)</span>
+    </div>
+    <p>
+      When output is redirected, or the command runs over MCP, there is no live view. The file still plays (or keeps
+      time, with <code>--mute</code>), and the command prints plain lines:
+    </p>
+    <div class="cmd-block">
+      <span class="val">Playing './badger.opus' (0:10); the live spectrogram needs an interactive terminal, or use --out-image</span><br>
+      <span class="val">Played './badger.opus' (0:10)</span>
+    </div>
+    <p>
+      On success the command exits with code <code>0</code>. <kbd>Ctrl+C</kbd> stops playback, leaves the picture drawn
+      so far on screen, prints <code>Stopped at m:ss</code> and exits with code <code>130</code>.
+    </p>
+
+    <div class="warning-box">
+      <strong>Error exits:</strong> each error prints <code>Error: &lt;message&gt;</code> and exits with code <code>1</code>.
+      <ul style="margin-top:0.5rem">
+        <li><code>File '&lt;path&gt;' not found</code></li>
+        <li><code>File '&lt;path&gt;' contains no audio</code></li>
+        <li><code>File '&lt;path&gt;' is longer than 10 minutes, the most the spectrogram can show</code>: the whole file is decoded into memory, so its length is capped.</li>
+        <li><code>Not an Ogg Opus file</code>, or another message from the Ogg Opus reader for a damaged file.</li>
+        <li><code>--width must be between 16 and 8192</code>, <code>--height must be between 16 and 4096</code></li>
+        <li><code>--low-freq and --high-freq must be between 20 and 20000 Hz</code>, <code>--high-freq must be at least 500 Hz above --low-freq</code></li>
+        <li>The ffmpeg errors listed for <a href="#midi-errors"><code>play-midi</code></a>, when playing aloud.</li>
+      </ul>
+    </div>
+  </section>
+
   <!-- HOW EDITS WORK -->
   <section id="how-edits-work">
     <h2>How edits work</h2>
@@ -561,6 +773,18 @@
           <td><code>--output-format</code>, <code>--device</code></td>
           <td><code>Played '&lt;path&gt;' (&lt;m:ss&gt;)</code></td>
         </tr>
+        <tr>
+          <td><code>audio paint-spectrum</code></td>
+          <td><code>--image</code>, <code>--out-file</code></td>
+          <td><code>--duration</code>, <code>--low-freq</code>, <code>--high-freq</code>, <code>--bitrate</code></td>
+          <td><code>Painted '&lt;image&gt;' into '&lt;path&gt;': &lt;D&gt;s, &lt;band&gt;</code></td>
+        </tr>
+        <tr>
+          <td><code>audio spectrogram</code></td>
+          <td><code>--file</code></td>
+          <td><code>--out-image</code>, <code>--width</code>, <code>--height</code>, <code>--low-freq</code>, <code>--high-freq</code>, <code>--mute</code>, <code>--scale</code>, <code>--output-format</code>, <code>--device</code></td>
+          <td><code>Wrote the spectrogram of '&lt;path&gt;' to '&lt;png&gt;': &lt;W&gt;x&lt;H&gt;, &lt;band&gt;</code> or <code>Revealed '&lt;path&gt;' (&lt;m:ss&gt;)</code></td>
+        </tr>
       </tbody>
     </table>
 
@@ -598,6 +822,8 @@
       <code>--duration</code> or <code>--from-wav</code> for MCP calls. Cancelling or timing out such a call aborts it:
       nothing is written and the exit code is <code>130</code>. <code>play-midi</code> is also available over MCP.
       It needs no keypress, and it prints the plain lines described in <a href="#play-midi">play-midi</a>.
+      <code>paint-spectrum</code> and <code>spectrogram --out-image</code> are fully headless and suit MCP well;
+      <code>spectrogram</code> without <code>--out-image</code> plays on the server's audio output with plain lines.
     </p>
   </section>
 

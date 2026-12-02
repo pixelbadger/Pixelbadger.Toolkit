@@ -104,6 +104,10 @@ The project is .NET 10, and uses Microsoft's System.CommandLine library for buil
   - `pbtk audio insert --file ./memo.opus --at 1:05.5 --duration 3s`
   - `pbtk audio overwrite --file ./memo.opus --at 12 --from-wav ./fix.wav`
   - `pbtk audio play-midi --file ./song.mid --soundfont ./GeneralUser.sf2`
+  - `pbtk audio paint-spectrum --image ./badger.png --out-file ./badger.opus`
+  - `pbtk audio spectrogram --file ./badger.opus`
+  - `pbtk audio spectrogram --file ./badger.opus --out-image ./badger-spectrogram.png --width 512`
+  - `pbtk audio spectrogram --file ./track.opus --scale log --low-freq 100 --high-freq 20000`
   - `pbtk mcp serve`
   - `pbtk mcp serve --profile text-tools --port 5200`
   - `pbtk mcp save --name text-tools --include strings interpreters/brainfuck --port 5200`
@@ -311,7 +315,7 @@ Available topics and actions:
 - **markov**: train, complete
 - **demoscene**: showcase
 - **gpt**: train, complete
-- **audio**: record, insert, overwrite, play-midi
+- **audio**: record, insert, overwrite, play-midi, paint-spectrum, spectrogram
 - **mcp**: serve, save, delete, list
 - **config**: mirrors every topic/group/action; sets, shows (bare) and unsets (--unset) per-user option defaults
 
@@ -329,8 +333,8 @@ Available topics and actions:
 - Microsoft.Extensions.AI.OpenAI (for OpenAI integration)
 - Dapper (config store data access)
 - ModelContextProtocol.AspNetCore (MCP server over stateless HTTP)
-- libopus (system library, loaded at run time through P/Invoke; `apt install libopus0`, `brew install opus`, or `opus.dll` on PATH). Required by `audio` record, insert and overwrite (not `audio play-midi`)
-- ffmpeg (system tool, on PATH; used by `audio` for live capture and by `audio play-midi` for playback; capture is not needed with `--from-wav`)
+- libopus (system library, loaded at run time through P/Invoke; `apt install libopus0`, `brew install opus`, or `opus.dll` on PATH). Required by `audio` record, insert, overwrite, paint-spectrum and spectrogram (not `audio play-midi`)
+- ffmpeg (system tool, on PATH; used by `audio` for live capture and by `audio play-midi` and `audio spectrogram` for playback (not with `--mute` or `--out-image`); capture is not needed with `--from-wav`)
 
 ## Environment Variables
 
